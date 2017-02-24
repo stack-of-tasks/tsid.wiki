@@ -32,13 +32,15 @@ The interface of the class AbstractConstraint is the following:
     AbstractConstraint(string name);
     virtual bool isEquality() = 0;
     virtual bool isInequality() = 0;
+    virtual bool isBound() = 0;
     virtual Matrix getMatrix() = 0;
     virtual Vector getVector() = 0;
     virtual Vector getLowerBound() = 0;
     virtual Vector getUpperBound() = 0;
 
-If the constraint is an equality, then the methods getMatrix and getVector should be used.
-If instead it is an inequality, the methods getMatrix, getLowerBound and getUpperBound should be used.
+If the constraint is an equality (A x=b), then the method getMatrix returns A, and getVector returns b.
+If instead it is an inequality (lb <= A x <= ub), then the method getMatrix returns A, getLowerBound returns lb and getUpperBound returns ub.
+Finally, if the constraint is a bound (lb <= x <= ub), then the method getLowerBound returns lb and getUpperBound returns ub.
 
 ### Task
 The interface of an AbstractTask is:
@@ -64,3 +66,29 @@ This redundancy is not an issue for the force variables, but it may be an issue 
 Indeed, representing the 6d motion constraint as 4 constraints of dimension 3 (one for each surface vertex) could result in numerical issues if the solver does not handle redundant equality constraints. 
 This is why we introduced the concept of force-generator matrix, which is a matrix mapping the chosen force variables to the minimal force representation. 
 For instance, in the example above the force-generator matrix would map the 12d force variables into a 6d force.
+
+### Trajectory
+The interface of a trajectory is:
+
+	Trajectory(string name, double t_init, double dt)
+	TrajectorySample operator()(double time)
+		return TrajectorySample(pos, vel, acc)
+	TrajectorySample compute_next()
+		return TrajectorySample(pos, vel, acc)
+
+The operator () can be used to access the value of a trajectory at an arbitrary time.
+However, for standard use in control, the more efficient version compute_next is provided, which just has to compute the value of the trajectory at the next time step.
+Note that position and velocity vectors may have different sizes.
+
+### Hqp Solver
+The interface of an Hqp solver is:
+
+	solve(HqpData data) 
+		return (flag, x, lambda)
+
+where HqpData is defined as:
+
+    #typedef vector<pair<double, AbstractConstraint>> ConstraintLevel
+    #typedef vector<ConstraintLevel> HqpData
+
+In words, an HqpData is a list of ConstraintLevel, each of which is a list of AbstractConstraint and the associated weights.
