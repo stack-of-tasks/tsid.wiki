@@ -22,6 +22,45 @@ The main class of the library is InverseDynamicsFormulation, which offers the fo
 	bool addRigidContact(AbstractRigidContact contact);
 	bool removeTask(string task_name, double transition_duration=0.0);
 	bool removeRigidContact(string contact_name, double transition_duration=0.0);
-	virtual QpData computeProblemData(double time, Vector q, Vector v) = 0;
+	virtual HqpData computeProblemData(double time, Vector q, Vector v) = 0;
 
-### Header 3
+The method computeProblemData needs to be implemented by child classes, and it will depend on the chosen inverse-dynamics formulation. Its output is a data structure representing an HQP.
+
+### Constraint
+The interface of the class AbstractConstraint is the following:
+
+    AbstractConstraint(string name);
+    virtual bool isEquality() = 0;
+    virtual bool isInequality() = 0;
+    virtual Matrix getMatrix() = 0;
+    virtual Vector getVector() = 0;
+    virtual Vector getLowerBound() = 0;
+    virtual Vector getUpperBound() = 0;
+
+If the constraint is an equality, then the methods getMatrix and getVector should be used.
+If instead it is an inequality, the methods getMatrix, getLowerBound and getUpperBound should be used.
+
+### Task
+The interface of an AbstractTask is:
+
+    AbstractTask(string name, Model model);
+    virtual AbstractConstraint compute(double t, Vector q, Vector v, Data data, bool updateKinematics=False) = 0;    
+
+### Rigid Contact
+The interface of a RigidContact is:
+
+    RigidContact(string name, Vector Kp, Vector Kd, string bodyName, Matrix contact_points, Matrix contact_normals, double fMin, double mu);
+    virtual AbstractConstraint computeMotionTask(double t, Vector q, Vector v, Data data, bool updateKinematics) = 0;
+    virtual InequalityConstraint computeForceInequality(double t, Vector q, Vector v, Data data) = 0;
+    virtual Matrix computeForceGeneratorMatrix() = 0;
+
+This class allows to use different representation for the motion space and the contact space. 
+For instance, in case of a unilateral plane contact (with polygonal shape), the motion constraint is 6d, because the body in contact cannot move in any direction.
+The minimal representation for the reaction force would then be 6d as well (i.e. a 3d force and a 3d moment).
+However, it may be hard to write the friction cone constraints using this representation, especially if the shape of the contact is irregular (i.e. it is not a rectangle). 
+It would be much easier to write the friction constraints by representing the reaction force as a collection of 3d forces applied at the vertices of the (polygonal) contact surface. 
+However this representation is redundant, e.g. in case of a 4-vertex contact surface you would have 12 force variables rather than 6.
+This redundancy is not an issue for the force variables, but it may be an issue for the motion constraint.
+Indeed, representing the 6d motion constraint as 4 constraints of dimension 3 (one for each surface vertex) could result in numerical issues if the solver does not handle redundant equality constraints. 
+This is why we introduced the concept of force-generator matrix, which is a matrix mapping the chosen force variables to the minimal force representation. 
+For instance, in the example above the force-generator matrix would map the 12d force variables into a 6d force.
