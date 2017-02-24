@@ -53,7 +53,7 @@ The interface of a RigidContact is:
 
     RigidContact(string name, Vector Kp, Vector Kd, string bodyName, double regularizationTaskWeight);
     virtual AbstractConstraint computeMotionTask(t, q, v, data, updateKinematics) = 0;
-    virtual InequalityConstraint computeForceTask() = 0;
+    virtual InequalityConstraint computeForceTask(t, q, v, data, updateKinematics) = 0;
     virtual Matrix computeForceGeneratorMatrix() = 0;
     virtual AbstractConstraint computeForceRegularizationTask(t, q, v, data, updateKinematics) = 0;
 
