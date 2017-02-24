@@ -51,10 +51,11 @@ The interface of an AbstractTask is:
 ### Rigid Contact
 The interface of a RigidContact is:
 
-    RigidContact(string name, Vector Kp, Vector Kd, string bodyName, Matrix contact_points, Matrix contact_normals, double fMin, double mu);
-    virtual AbstractConstraint computeMotionTask(double t, Vector q, Vector v, Data data, bool updateKinematics) = 0;
-    virtual InequalityConstraint computeForceInequality(double t, Vector q, Vector v, Data data) = 0;
+    RigidContact(string name, Vector Kp, Vector Kd, string bodyName, double regularizationTaskWeight);
+    virtual AbstractConstraint computeMotionTask(t, q, v, data, updateKinematics) = 0;
+    virtual InequalityConstraint computeForceTask() = 0;
     virtual Matrix computeForceGeneratorMatrix() = 0;
+    virtual AbstractConstraint computeForceRegularizationTask(t, q, v, data, updateKinematics) = 0;
 
 This class allows to use different representation for the motion space and the contact space. 
 For instance, in case of a unilateral plane contact (with polygonal shape), the motion constraint is 6d, because the body in contact cannot move in any direction.
@@ -65,7 +66,8 @@ However this representation is redundant, e.g. in case of a 4-vertex contact sur
 This redundancy is not an issue for the force variables, but it may be an issue for the motion constraint.
 Indeed, representing the 6d motion constraint as 4 constraints of dimension 3 (one for each surface vertex) could result in numerical issues if the solver does not handle redundant equality constraints. 
 This is why we introduced the concept of force-generator matrix, which is a matrix mapping the chosen force variables to the minimal force representation. 
-For instance, in the example above the force-generator matrix would map the 12d force variables into a 6d force.
+For instance, in the example above the force-generator matrix would map the 12d force variables into a 6d force.  
+The method computeForceRegularizationTask is thought for adding a task to regularize the contact forces (for instance to keep them close to the center of the friction cone).
 
 ### Trajectory
 The interface of a trajectory is:
