@@ -72,9 +72,14 @@ The interface of a trajectory is:
 
 	Trajectory(string name, double t_init, double dt)
 	TrajectorySample operator()(double time)
-		return TrajectorySample(pos, vel, acc)
 	TrajectorySample compute_next()
-		return TrajectorySample(pos, vel, acc)
+
+where TrajectorySample is defined as:
+	
+    class TrajectorySample
+    {
+        Vector pos, vel, acc;
+    }
 
 The operator () can be used to access the value of a trajectory at an arbitrary time.
 However, for standard use in control, the more efficient version compute_next is provided, which just has to compute the value of the trajectory at the next time step.
@@ -83,8 +88,7 @@ Note that position and velocity vectors may have different sizes.
 ### Hqp Solver
 The interface of an Hqp solver is:
 
-	solve(HqpData data) 
-		return (flag, x, lambda)
+	HqpOutput solve(HqpData data) 
 
 where HqpData is defined as:
 
@@ -92,3 +96,10 @@ where HqpData is defined as:
     #typedef vector<ConstraintLevel> HqpData
 
 In words, an HqpData is a list of ConstraintLevel, each of which is a list of AbstractConstraint and the associated weights.
+HqpOutput is defined as: 
+
+    class HqpOutput
+    {
+         QpStatusFlag flag;
+         Vector x, lambda;
+    }
