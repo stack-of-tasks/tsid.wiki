@@ -14,7 +14,7 @@ The key concepts of this library are:
 
 
 ## Problem Formulation
-The main class of the library is InverseDynamicsFormulation, which offers the following interface:
+The main class of the library is `InverseDynamicsFormulationBase`, which offers the following interface:
 	
 	bool addMotionTask(MotionTask task, double weight, int priorityLevel, double transition_duration=0.0);
 	bool addForceTask(ForceTask task, double weight, int priorityLevel, double transition_duration=0.0);
@@ -25,38 +25,46 @@ The main class of the library is InverseDynamicsFormulation, which offers the fo
 	virtual HqpData computeProblemData(double time, Vector q, Vector v) = 0;
 
 The method `computeProblemData` needs to be implemented by child classes, and it will depend on the chosen inverse-dynamics formulation. Its output is a data structure representing an HQP.
-At the moment, the only inverse-dynamics formulation implemented is the one described in ["Balancing  experiments  on  a  torque-controlled  humanoid  with hierarchical  inverse  dynamics"](https://arxiv.org/pdf/1305.2042.pdf). This formulation uses the robot accelerations (base+joints) and the contact forces as decision variables. The joint torques are removed from the problem to reduce the number of decision variables, and so make computation faster. Note that this does not affect the expressiveness of the problem though, because one can still express the joint torques as linear functions of accelerations and forces.
+At the moment, the only inverse-dynamics formulation implemented is `InverseDynamicsFormulationAccForce`, which is described in ["Balancing  experiments  on  a  torque-controlled  humanoid  with hierarchical  inverse  dynamics"](https://arxiv.org/pdf/1305.2042.pdf). This formulation uses the robot accelerations (base+joints) and the contact forces as decision variables. The joint torques are removed from the problem to reduce the number of decision variables, and so make computation faster. Note that this does not affect the expressiveness of the problem though, because one can still express the joint torques as linear functions of accelerations and forces.
 
 ### Constraint
-The interface of the class `AbstractConstraint` is the following:
+The interface of the class `ConstraintBase` is the following:
 
-    AbstractConstraint(string name);
+    ConstraintBase(string name);
     virtual bool isEquality() = 0;
     virtual bool isInequality() = 0;
     virtual bool isBound() = 0;
-    virtual Matrix getMatrix() = 0;
-    virtual Vector getVector() = 0;
-    virtual Vector getLowerBound() = 0;
-    virtual Vector getUpperBound() = 0;
+    virtual Matrix matrix() = 0;
+    virtual Vector vector() = 0;
+    virtual Vector lowerBound() = 0;
+    virtual Vector upperBound() = 0;
 
-If the constraint is an equality (A x=b), then the method `getMatrix` returns A, and `getVector` returns b.
-If instead it is an inequality (lb <= A x <= ub), then the method `getMatrix` returns A, `getLowerBound` returns lb and `getUpperBound` returns ub.
-Finally, if the constraint is a bound (lb <= x <= ub), then the method `getLowerBound` returns lb and `getUpperBound` returns ub.
+If the constraint is an equality (A x=b), then the method `matrix` returns A, and `vector` returns b.
+If instead it is an inequality (lb <= A x <= ub), then the method `matrix` returns A, `lowerBound` returns lb and `upperBound` returns ub.
+Finally, if the constraint is a bound (lb <= x <= ub), then the method `lowerBound` returns lb and `upperBound` returns ub.
 
 ### Task
-The interface of an `AbstractTask` is:
+The interface of an `TaskBase` is:
 
-    AbstractTask(string name, Model model);
+    TaskBase(string name, Model model);
     virtual AbstractConstraint compute(double t, Vector q, Vector v, Data data, bool updateKinematics=False) = 0;    
 
-### Rigid Contact
-The interface of a `RigidContact` is:
+The class `TaskBase` is the parent of all classes representing a task. Three kinds of task exist:
+* `TaskMotion`: computes a constraint that is a linear function of the robot accelerations
+* `TaskContactForce`: computes a constraint that is a linear function of the contact forces
+* `TaskActuation`: computes a constraint that is a linear function of the joint torques
 
-    RigidContact(string name, Vector Kp, Vector Kd, string bodyName, double regularizationTaskWeight);
-    virtual AbstractConstraint computeMotionTask(t, q, v, data, updateKinematics) = 0;
+Tasks can compute either equality constraints, or bounds, or inequality constraints.
+For instance, the task `TaskComEquality` computes an equality constraint to specify a desired acceleration of the center of mass (CoM) of the robot. Similarly, the task `TaskJointPosture` specifies the desired joint accelerations, and the task `TaskSE3Equality` specifies the desired acceleration for a frame attached to one of the links of the robot. The task `TaskJointBounds` (not implemented yet) would specify instead the joint acceleration bounds in order to satisfy the joint position/velocity/acceleration limits.
+
+### Rigid Contact
+The interface of a `ContactBase` is:
+
+    ContactBase(string name, Vector Kp, Vector Kd, string bodyName, double regularizationTaskWeight);
+    virtual ConstraintBase computeMotionTask(t, q, v, data, updateKinematics) = 0;
     virtual InequalityConstraint computeForceTask(t, q, v, data, updateKinematics) = 0;
     virtual Matrix computeForceGeneratorMatrix() = 0;
-    virtual AbstractConstraint computeForceRegularizationTask(t, q, v, data, updateKinematics) = 0;
+    virtual ConstraintBase computeForceRegularizationTask(t, q, v, data, updateKinematics) = 0;
 
 This class allows to use different representations for the motion space and the force space. 
 For instance, in case of a unilateral plane contact (with polygonal shape), the motion constraint is 6d, because the body in contact cannot move in any direction.
@@ -69,6 +77,8 @@ Indeed, representing the 6d motion constraint as 4 constraints of dimension 3 (o
 This is why we introduced the concept of force-generator matrix, which is a matrix mapping the chosen force variables to the minimal force representation. 
 For instance, in the example above the force-generator matrix would map the 12d force variables into a 6d force.  
 The method `computeForceRegularizationTask` is thought for adding a task to regularize the contact forces (for instance to keep them close to the center of the friction cone).
+
+At the moment, only one kind of contact constraint is implemented, which is `Contact6d`.
 
 ### Trajectory
 The interface of a `Trajectory` is:
@@ -89,20 +99,26 @@ However, for standard use in control, the more efficient version `compute_next` 
 Note that position and velocity vectors may have different sizes.
 
 ### Hqp Solver
-The interface of a `HqpSolver` is:
+The interface of `SolverHQPBase` is:
 
-	HqpOutput solve(HqpData data) 
+	virtual void resize(unsigned int n, unsigned int neq, unsigned int nin) = 0;
+	virtual HqpOutput solve(HqpData data) = 0;
 
 where `HqpData` is defined as:
 
     #typedef vector<pair<double, AbstractConstraint>> ConstraintLevel
     #typedef vector<ConstraintLevel> HqpData
 
-In words, a `HqpData` is a list of `ConstraintLevel`, each of which is a list of `AbstractConstraint` and the associated weights.
-`HqpOutput` is defined as: 
+In words, a `HqpData` is a list of `ConstraintLevel`'s, each of which is a list of `AbstractConstraint`'s and the associated weights. `HqpOutput` is defined as: 
 
     class HqpOutput
     {
          QpStatusFlag flag;
          Vector x, lambda;
     }
+
+At the moment, several solvers are implemented, but none of them support a hierarchy. This means that the HQP problems can only have two hierarchy levels. The constraints in the highest priority level are treated as hard constraint, whereas those in the lowest priority level are treated as a cost to minimize. All the solvers implemented are based on the standard QP solver [EiQuadProg](https://github.com/stack-of-tasks/tsid/blob/master/include/tsid/solvers/eiquadprog_2011.hpp), a modified version of uQuadProg++, working with Eigen data structures. In order to improve computation times, two new versions of this solver have been developed:
+* [EiquadprogFast](https://github.com/stack-of-tasks/tsid/blob/master/include/tsid/solvers/eiquadprog-fast.hpp): an optimized version of the solver, working with dynamic matrix sizes (but all dynamic memory allocation is performed when resizing the problem)
+* [RtEiquadprog](https://github.com/stack-of-tasks/tsid/blob/master/include/tsid/solvers/eiquadprog-rt.hpp): an optimized version of the solver, working with matrix with size known at compile time
+
+You can look at [this issue](https://github.com/stack-of-tasks/tsid/issues/2) for more details about the solvers' performance.
