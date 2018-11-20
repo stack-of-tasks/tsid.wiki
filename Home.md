@@ -24,7 +24,8 @@ The main class of the library is InverseDynamicsFormulation, which offers the fo
 	bool removeRigidContact(string contact_name, double transition_duration=0.0);
 	virtual HqpData computeProblemData(double time, Vector q, Vector v) = 0;
 
-The method computeProblemData needs to be implemented by child classes, and it will depend on the chosen inverse-dynamics formulation. Its output is a data structure representing an HQP.
+The method `computeProblemData` needs to be implemented by child classes, and it will depend on the chosen inverse-dynamics formulation. Its output is a data structure representing an HQP.
+At the moment, the only inverse-dynamics formulation implemented is the one described in ["Balancing  experiments  on  a  torque-controlled  humanoid  with hierarchical  inverse  dynamics"](https://arxiv.org/pdf/1305.2042.pdf). This formulation uses the robot accelerations (base+joints) and the contact forces as decision variables. The joint torques are removed from the problem to reduce the number of decision variables, and so make computation faster. Note that this does not affect the expressiveness of the problem though, because one can still express the joint torques as linear functions of accelerations and forces.
 
 ### Constraint
 The interface of the class AbstractConstraint is the following:
