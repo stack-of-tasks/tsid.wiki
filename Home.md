@@ -1,5 +1,9 @@
 Welcome to the invdyn wiki!
 
+Slides of a class about TSID:
+* https://andreadelprete.github.io/teaching/tsid/1_theory.pdf
+* https://andreadelprete.github.io/teaching/tsid/2_implementation.pdf
+
 # Library Design
 This document tries to justify the design choice behind this library.
 The goal of this library is to create inverse-dynamics controllers for legged robots.
