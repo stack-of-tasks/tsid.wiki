@@ -1,8 +1,6 @@
-Welcome to the invdyn wiki!
+Welcome to the TSID wiki!
 
-Slides of a class about TSID:
-* https://andreadelprete.github.io/teaching/tsid/1_theory.pdf
-* https://andreadelprete.github.io/teaching/tsid/2_implementation.pdf
+[Here](https://andreadelprete.github.io/#teaching) you can find the slides of a class about TSID that has been given in January 2019 (covering both theory and implementation using this library).
 
 # Library Design
 This document tries to justify the design choice behind this library.
